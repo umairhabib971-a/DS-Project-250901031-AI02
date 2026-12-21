@@ -103,4 +103,107 @@ public:
         if (i < size && data[i].name == name) return &data[i];
         return nullptr;
     }
-    
+    // insert: puts a new player in its sorted place (shifts the others right)
+    Player* insert(const string& name) {
+        if (size == capacity) grow();
+        int pos = position(name);
+        for (int i = size; i > pos; i--) data[i] = data[i - 1];
+        data[pos] = Player();
+        data[pos].name = name;
+        size++;
+        return &data[pos];
+    }
+
+    // remove: deletes a player and shifts the rest left
+    bool remove(const string& name) {
+        int pos = position(name);
+        if (pos == size || data[pos].name != name) return false;
+        for (int i = pos; i < size - 1; i++) data[i] = data[i + 1];
+        size--;
+        return true;
+    }
+
+    // listTopByRuns: sorts the players by runs and prints the top N
+    void listTopByRuns(int topN) {
+        Player** list = new Player*[size];
+        Player** temp = new Player*[size];
+        for (int i = 0; i < size; i++) list[i] = &data[i];
+        mergeSort(list, temp, 0, size);
+
+        for (int i = 0; i < topN && i < size; i++) {
+            cout << setw(4) << right << i + 1 << ".";
+            printPlayer(*list[i]);
+        }
+        delete[] list;
+        delete[] temp;
+    }
+
+    // rangeByAverage: checks every player and prints those inside the range
+    int rangeByAverage(double low, double high, int minInnings, int maxShow) {
+        int found = 0;
+        for (int i = 0; i < size; i++) {
+            Player& p = data[i];
+            if (p.average() >= low && p.average() <= high && p.innings >= minInnings) {
+                if (found < maxShow) printPlayer(p);
+                found++;
+            }
+        }
+        return found;
+    }
+
+    // memoryMB: approximate memory used by the structure
+    double memoryMB() { return capacity * sizeof(Player) / (1024.0 * 1024.0); }
+
+    // printNamesContaining: prints names that contain the given text
+    void printNamesContaining(const string& text) {
+        int shown = 0;
+        for (int i = 0; i < size && shown < 15; i++) {
+            if (data[i].name.find(text) != string::npos) {
+                cout << "  " << data[i].name << "\n";
+                shown++;
+            }
+        }
+        if (shown == 0) cout << "  (none)\n";
+    }
+};
+
+PlayerArray store;
+
+// addInnings: adds one innings to a player (creates the player if new)
+void addInnings(const string& name, int runs, int balls, bool out) {
+    Player* p = store.find(name);
+    if (p == nullptr) p = store.insert(name);
+    p->innings++;
+    p->runs += runs;
+    p->balls += balls;
+    if (out) p->outs++;
+}
+
+// removeInnings: takes one innings away; deletes the player if none are left
+bool removeInnings(const string& name, int runs, int balls, bool out) {
+    Player* p = store.find(name);
+    if (p == nullptr) return false;
+    p->innings--;
+    p->runs = max(0, p->runs - runs);
+    p->balls = max(0, p->balls - balls);
+    if (out && p->outs > 0) p->outs--;
+    if (p->innings <= 0) store.remove(name);
+    return true;
+}
+
+// splitCSV: breaks one CSV line into fields (handles "quoted, text")
+int splitCSV(const string& line, string fields[], int maxFields) {
+    int n = 0;
+    string current;
+    bool inQuotes = false;
+    for (char c : line) {
+        if (c == '"') inQuotes = !inQuotes;
+        else if (c == ',' && !inQuotes) {
+            if (n < maxFields) fields[n++] = current;
+            current = "";
+        }
+        else if (c != '\r') current += c;
+    }
+    if (n < maxFields) fields[n++] = current;
+    return n;
+}
