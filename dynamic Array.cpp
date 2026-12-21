@@ -293,3 +293,130 @@ void loadData() {
     cout << "Loaded " << deliveries << " deliveries, " << totalInnings
          << " innings, " << store.count() << " players\n";
 }
+// readLine / readInt / readNumber: read what the user types
+string readLine(const string& prompt) {
+    cout << prompt;
+    string s;
+    if (!getline(cin, s)) exit(0);
+    return s;
+}
+
+int readInt(const string& prompt) { return atoi(readLine(prompt).c_str()); }
+
+double readNumber(const string& prompt) { return atof(readLine(prompt).c_str()); }
+
+// searchPlayer: shows a player's stats, or suggests names if there is no exact match
+void searchPlayer() {
+    string name = readLine("Player name (e.g. V Kohli): ");
+    Player* p = store.find(name);
+    if (p != nullptr) {
+        printPlayer(*p);
+        return;
+    }
+    cout << "No exact match. Names containing \"" << name << "\":\n";
+    store.printNamesContaining(name);
+}
+
+// randomNumber: simple random generator (same numbers on every run), returns 0 to max-1
+unsigned long long seed = 12345;
+int randomNumber(int max) {
+    seed = seed * 6364136223846793005ULL + 1442695040888963407ULL;
+    return (int)((seed >> 33) % max);
+}
+
+// microsSince: time passed since 'start', in microseconds
+double microsSince(chrono::high_resolution_clock::time_point start) {
+    return chrono::duration<double, micro>(chrono::high_resolution_clock::now() - start).count();
+}
+
+// runBenchmark: for N = 10k, 25k, 50k, 100k builds a new structure, runs 10,000
+// mixed operations on it and saves the average times to a CSV file
+void runBenchmark() {
+    int sizes[4] = {10000, 25000, 50000, 100000};
+    ofstream csv("benchmark_dynamic_array.csv");
+    csv << "structure,N,build_ms,search_us,insert_us,remove_us,range_us,top_us,memory_mb\n";
+
+    cout << "Benchmark: 10,000 mixed operations at each size (generated players)\n";
+    cout << left << setw(9) << "N" << setw(11) << "build_ms" << setw(11) << "search_us"
+         << setw(11) << "insert_us" << setw(11) << "remove_us" << setw(11) << "range_us"
+         << setw(11) << "top_us" << "memory_MB\n";
+
+    for (int s = 0; s < 4; s++) {
+        int n = sizes[s];
+        seed = 12345;
+
+        // shuffle the player ids so they are not inserted in sorted order
+        int* ids = new int[n];
+        for (int i = 0; i < n; i++) ids[i] = i;
+        for (int i = n - 1; i > 0; i--) {
+            int j = randomNumber(i + 1);
+            int temp = ids[i];
+            ids[i] = ids[j];
+            ids[j] = temp;
+        }
+
+        // build: insert n players with random stats
+        PlayerArray* ds = new PlayerArray;
+        auto start = chrono::high_resolution_clock::now();
+        for (int i = 0; i < n; i++) {
+            Player* p = ds->insert("Player " + to_string(ids[i]));
+            p->innings = 1 + randomNumber(150);
+            p->outs = 1 + randomNumber(p->innings);
+            p->runs = randomNumber(6000);
+            p->balls = p->runs + randomNumber(3000);
+        }
+        double buildMs = microsSince(start) / 1000;
+
+        // 10,000 mixed operations: 50% search, 25% insert, 22% remove, 2% range, 1% top list
+        double total[5] = {0, 0, 0, 0, 0};
+        int count[5] = {0, 0, 0, 0, 0};
+        int searchesFound = 0, rangeResults = 0;
+        for (int i = 0; i < 10000; i++) {
+            int r = randomNumber(100);
+            string name = "Player " + to_string(randomNumber(n));
+            double low = randomNumber(60);
+            int type;
+
+            auto t = chrono::high_resolution_clock::now();
+            if (r < 50) {
+                type = 0;
+                if (ds->find(name) != nullptr) searchesFound++;
+            } else if (r < 75) {
+                type = 1;
+                Player* p = ds->insert("New Player " + to_string(i));
+                p->innings = 1;
+                p->outs = 1;
+                p->runs = randomNumber(100);
+                p->balls = p->runs + randomNumber(50);
+            } else if (r < 97) {
+                type = 2;
+                ds->remove(name);
+            } else if (r < 99) {
+                type = 3;
+                rangeResults += ds->rangeByAverage(low, low + 10, 0, 0);
+            } else {
+                type = 4;
+                ds->listTopByRuns(0);
+            }
+            total[type] += microsSince(t);
+            count[type]++;
+        }
+
+        // average time of each operation type, then print and save one row
+        double avg[5];
+        for (int k = 0; k < 5; k++) avg[k] = count[k] > 0 ? total[k] / count[k] : 0;
+        double memory = ds->memoryMB();
+
+        cout << fixed << setprecision(2) << left << setw(9) << n << setw(11) << buildMs;
+        for (int k = 0; k < 5; k++) cout << setw(11) << avg[k];
+        cout << memory << "   (found " << searchesFound << ", range results " << rangeResults << ")\n";
+
+        csv << "DynamicArray," << n << "," << buildMs;
+        for (int k = 0; k < 5; k++) csv << "," << avg[k];
+        csv << "," << memory << "\n";
+
+        delete ds;
+        delete[] ids;
+    }
+    cout << "Saved to benchmark_dynamic_array.csv\n";
+}
