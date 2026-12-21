@@ -50,3 +50,57 @@ class PlayerArray {
         delete[] data;
         data = bigger;
     }
+    // position: binary search, returns where a name is (or where it should go)
+    int position(const string& name) {
+        int low = 0, high = size;
+        while (low < high) {
+            int mid = (low + high) / 2;
+            if (data[mid].name < name) low = mid + 1;
+            else high = mid;
+        }
+        return low;
+    }
+
+    // mergeSort: sorts player pointers by runs, highest first
+    void mergeSort(Player** list, Player** temp, int low, int high) {
+        if (high - low < 2) return;
+        int mid = (low + high) / 2;
+        mergeSort(list, temp, low, mid);
+        mergeSort(list, temp, mid, high);
+
+        int i = low, j = mid, k = low;
+        while (i < mid && j < high) {
+            if (list[i]->runs >= list[j]->runs) temp[k++] = list[i++];
+            else temp[k++] = list[j++];
+        }
+        while (i < mid) temp[k++] = list[i++];
+        while (j < high) temp[k++] = list[j++];
+        for (k = low; k < high; k++) list[k] = temp[k];
+    }
+
+public:
+    PlayerArray() {
+        size = 0;
+        capacity = 16;
+        data = new Player[capacity];
+    }
+
+    ~PlayerArray() { delete[] data; }
+
+    int count() { return size; }
+
+    // clear: removes all players
+    void clear() {
+        delete[] data;
+        size = 0;
+        capacity = 16;
+        data = new Player[capacity];
+    }
+
+    // find: binary search for a player by name
+    Player* find(const string& name) {
+        int i = position(name);
+        if (i < size && data[i].name == name) return &data[i];
+        return nullptr;
+    }
+    
