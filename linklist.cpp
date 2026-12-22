@@ -442,3 +442,58 @@ void runBenchmark() {
     }
     cout << "Saved to benchmark_linked_list.csv\n";
 }
+int main() {
+    cout << "Loading " << DATA_FILE << " ...\n";
+    loadData();
+
+    while (true) {
+        cout << "\n===== Cricket Stats Explorer (Linked List) =====  players: " << store.count() << "\n";
+        cout << "1. Reload data\n";
+        cout << "2. Search a player\n";
+        cout << "3. Add an innings\n";
+        cout << "4. Remove an innings\n";
+        cout << "5. Top players by runs\n";
+        cout << "6. Players with average in a range\n";
+        cout << "7. Run benchmark (N = 10k, 25k, 50k, 100k)\n";
+        cout << "0. Exit\n";
+        int choice = readInt("Choice: ");
+
+        if (choice == 1) {
+            loadData();
+        } else if (choice == 2) {
+            searchPlayer();
+        } else if (choice == 3) {
+            string name = readLine("Player name: ");
+            int runs = readInt("Runs scored: ");
+            int balls = readInt("Balls faced: ");
+            bool out = readInt("Was out? (1 = yes, 0 = no): ") == 1;
+            addInnings(name, runs, balls, out);
+            printPlayer(*store.find(name));
+        } else if (choice == 4) {
+            string name = readLine("Player name: ");
+            int runs = readInt("Runs of that innings: ");
+            int balls = readInt("Balls of that innings: ");
+            bool out = readInt("Was out? (1 = yes, 0 = no): ") == 1;
+            if (!removeInnings(name, runs, balls, out)) cout << "Player not found.\n";
+            else if (store.find(name) != nullptr) printPlayer(*store.find(name));
+            else cout << "No innings left, so the player was deleted.\n";
+        } else if (choice == 5) {
+            int topN = readInt("How many players? ");
+            store.listTopByRuns(topN);
+        } else if (choice == 6) {
+            double low = readNumber("Minimum average: ");
+            double high = readNumber("Maximum average: ");
+            int minInnings = readInt("Minimum innings (0 = any): ");
+            int found = store.rangeByAverage(low, high, minInnings, 30);
+            cout << found << " players found";
+            if (found > 30) cout << " (first 30 shown)";
+            cout << "\n";
+        } else if (choice == 7) {
+            runBenchmark();
+        } else if (choice == 0) {
+            break;
+        }
+    }
+    return 0;
+}
+
