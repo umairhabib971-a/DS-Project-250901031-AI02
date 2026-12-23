@@ -1,0 +1,24 @@
+# ---- Compiled programs (rebuild them with g++) ----
+*.exe
+*.o
+*.obj
+*.out
+dynamic_array
+linked_list
+bst
+
+# ---- Full dataset: 187 MB, too big for GitHub ----
+# The repository keeps the zipped copy: data/all_matches.zip
+all_matches.csv
+
+# ---- Python cache ----
+__pycache__/
+*.pyc
+
+# ---- Editor and system files ----
+.vscode/
+.idea/
+*.layout
+*.depend
+Thumbs.db
+.DS_Store
