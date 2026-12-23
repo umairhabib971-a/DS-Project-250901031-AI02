@@ -121,4 +121,74 @@ class PlayerBST {
         else rankInsert(rank, node->data.average(), &node->data);
         buildRank(node->right, rank, byRuns);
     }
+     // printTop: reverse in-order (right, node, left) prints the highest runs first
+    void printTop(RankNode* r, int topN, int& printed) {
+        if (r == nullptr || printed >= topN) return;
+        printTop(r->right, topN, printed);
+        if (printed < topN) {
+            cout << setw(4) << right << printed + 1 << ".";
+            printPlayer(*r->p);
+            printed++;
+        }
+        printTop(r->left, topN, printed);
+    }
+
+    // rangeSearch: visits only the parts of the rank tree that can be in [low, high]
+    void rangeSearch(RankNode* r, double low, double high, int minInnings, int maxShow, int& found) {
+        if (r == nullptr) return;
+        if (low < r->key) rangeSearch(r->left, low, high, minInnings, maxShow, found);
+        if (r->key >= low && r->key <= high && r->p->innings >= minInnings) {
+            if (found < maxShow) printPlayer(*r->p);
+            found++;
+        }
+        if (r->key <= high) rangeSearch(r->right, low, high, minInnings, maxShow, found);
+    }
+
+    // freeRank: deletes the temporary rank tree
+    void freeRank(RankNode* r) {
+        if (r == nullptr) return;
+        freeRank(r->left);
+        freeRank(r->right);
+        delete r;
+    }
+
+    // printMatches: in-order walk printing names that contain the text
+    void printMatches(Node* node, const string& text, int& shown) {
+        if (node == nullptr || shown >= 15) return;
+        printMatches(node->left, text, shown);
+        if (shown < 15 && node->data.name.find(text) != string::npos) {
+            cout << "  " << node->data.name << "\n";
+            shown++;
+        }
+        printMatches(node->right, text, shown);
+    }
+
+public:
+    PlayerBST() {
+        root = nullptr;
+        size = 0;
+    }
+
+    ~PlayerBST() { destroy(root); }
+
+    int count() { return size; }
+
+    // clear: deletes the whole tree
+    void clear() {
+        destroy(root);
+        root = nullptr;
+        size = 0;
+    }
+
+    // find: goes left for smaller names and right for bigger names
+    Player* find(const string& name) {
+        Node* cur = root;
+        while (cur != nullptr) {
+            if (name == cur->data.name) return &cur->data;
+            if (name < cur->data.name) cur = cur->left;
+            else cur = cur->right;
+        }
+        return nullptr;
+    }
+
 
