@@ -1,0 +1,124 @@
+#include <iostream>
+#include <fstream>
+#include <string>
+#include <iomanip>
+#include <cstdlib>
+#include <chrono>
+using namespace std;
+
+const string DATA_FILE = "all_matches.csv";
+
+// Player: one batter's career totals (the name is the key)
+struct Player {
+    string name;
+    int innings = 0;
+    int runs = 0;
+    int balls = 0;
+    int outs = 0;
+
+    double average() const {
+        if (outs == 0) return runs;
+        return (double)runs / outs;
+    }
+
+    double strikeRate() const {
+        if (balls == 0) return 0;
+        return runs * 100.0 / balls;
+    }
+};
+
+// printPlayer: shows one player's stats on a single line
+void printPlayer(const Player& p) {
+    cout << "  " << left << setw(24) << p.name
+         << " Inn: " << setw(5) << p.innings
+         << " Runs: " << setw(6) << p.runs
+         << " Avg: " << fixed << setprecision(2) << setw(7) << p.average()
+         << " SR: " << p.strikeRate() << "\n";
+}
+
+// Node: one player, with smaller names on the left and bigger names on the right
+struct Node {
+    Player data;
+    Node* left = nullptr;
+    Node* right = nullptr;
+};
+
+// RankNode: node of a temporary tree ordered by runs or average
+struct RankNode {
+    double key;
+    Player* p;
+    RankNode* left = nullptr;
+    RankNode* right = nullptr;
+};
+
+// PlayerBST: a binary search tree of players ordered by name
+class PlayerBST {
+    Node* root;
+    int size;
+
+    // destroy: deletes every node (children first, then the node)
+    void destroy(Node* node) {
+        if (node == nullptr) return;
+        destroy(node->left);
+        destroy(node->right);
+        delete node;
+    }
+
+    // removeNode: deletes a name from the tree (no child, one child or two children)
+    Node* removeNode(Node* node, const string& name, bool& removed) {
+        if (node == nullptr) return nullptr;
+
+        if (name < node->data.name) {
+            node->left = removeNode(node->left, name, removed);
+        } else if (name > node->data.name) {
+            node->right = removeNode(node->right, name, removed);
+        } else {
+            removed = true;
+            if (node->left == nullptr) {
+                Node* child = node->right;
+                delete node;
+                return child;
+            }
+            if (node->right == nullptr) {
+                Node* child = node->left;
+                delete node;
+                return child;
+            }
+            // two children: copy the smallest name from the right side, then delete it there
+            Node* next = node->right;
+            while (next->left != nullptr) next = next->left;
+            node->data = next->data;
+            bool unused = false;
+            node->right = removeNode(node->right, next->data.name, unused);
+        }
+        return node;
+    }
+
+    // rankInsert: adds a player to the temporary rank tree (equal keys go right)
+    void rankInsert(RankNode*& rank, double key, Player* p) {
+        RankNode* node = new RankNode;
+        node->key = key;
+        node->p = p;
+        if (rank == nullptr) { rank = node; return; }
+
+        RankNode* cur = rank;
+        while (true) {
+            if (key < cur->key) {
+                if (cur->left == nullptr) { cur->left = node; return; }
+                cur = cur->left;
+            } else {
+                if (cur->right == nullptr) { cur->right = node; return; }
+                cur = cur->right;
+            }
+        }
+    }
+
+    // buildRank: walks the main tree and adds every player to the rank tree
+    void buildRank(Node* node, RankNode*& rank, bool byRuns) {
+        if (node == nullptr) return;
+        buildRank(node->left, rank, byRuns);
+        if (byRuns) rankInsert(rank, node->data.runs, &node->data);
+        else rankInsert(rank, node->data.average(), &node->data);
+        buildRank(node->right, rank, byRuns);
+    }
+
